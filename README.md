@@ -5,6 +5,7 @@ from its own static files. Entry for the make.fun bounty
 "Make the best curling game":
 https://make.fun/bounty/best-curling-game-20261228-2125
 
+[![make.fun](https://make.fun/badge/best-curling-game-20261228-2125.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
 [![rank](https://make.fun/badge/best-curling-game-20261228-2125/zacu7993-cell/granite-frost-curling/rank.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
 [![reward](https://make.fun/badge/best-curling-game-20261228-2125/zacu7993-cell/granite-frost-curling/reward.svg)](https://make.fun/bounty/best-curling-game-20261228-2125)
 
