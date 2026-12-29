@@ -24,6 +24,10 @@ node serve.ts   # then open http://localhost:8080
 - While your stone slides, **hold again to sweep**: sweeping melts a film
   of water so the stone runs farther and straighter, leaving a brush trail.
 - **1 / 2 / 3** picks Club / Provincial / Worlds CPU. **P** pauses, **R** restarts.
+- **H** opens the 30-second tutorial (Aim → Throw → Sweep → Score).
+- **M** mutes the synthesised rink sound: granite rumble that follows the
+  fastest stone, delivery whoosh, granite clacks with arena reverb, brush
+  swish while sweeping, and score chimes — all WebAudio, no audio files.
 
 ## The match
 
@@ -38,10 +42,12 @@ calls the takeout on your shot stone.
 - `game/src/config.js` — sheet geometry, teams, weights, difficulty
 - `game/src/physics.js` — ice friction, curl, sweeping, collisions, scoring
 - `game/src/match.js` — ends, hammer, turn flow, CPU shot planning
-- `game/src/render.js` — sheet, house, stones, brush trails, scoreboard
-- `game/src/audio.js` — synthesised granite rumble, clacks, brush, chimes
+- `game/src/render.js` — living ice sheen, glossy house, speckled granite
+  stones with motion ghosts, animated aim line, ice-chip particles,
+  twin sweepers, scoreboard, title / tutorial / result banners
+- `game/src/audio.js` — synthesised rumble, whoosh, clacks, brush, chimes, mute
 - `game/src/shots.js` — deterministic screenshot scenes (`?shot=play`)
-- `game/src/main.js` — loop and input
+- `game/src/main.js` — loop, input, particles, screen shake, tutorial
 - `main.ts` — hands the game in: copies `game/` and `screenshots/` to
   `/output` and writes `dossier.json` with the vendored make.fun library
 

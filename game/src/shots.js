@@ -40,6 +40,7 @@ export function stageShot(name) {
   match.startEnd();
   match.message = 'End 4 — you have the hammer. Winner takes the match.';
   if (name === 'start') return { match, screen: 'title', aim: null, sweeping: false, brush: null };
+  if (name === 'help') return { match, screen: 'help', aim: null, sweeping: false, brush: null };
   const throws = name === 'play' ? 8 : SCRIPT.length;
   for (let i = 0; i < throws; i++) {
     const s = SCRIPT[i];

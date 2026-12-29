@@ -1,6 +1,11 @@
 // Granite & Frost — a complete curling match against an AI skip: aim with the mouse, charge
 // the delivery weight, flip the curl, then sweep to hold the line. Four ends, hammer rules,
-// guards, draws and takeouts, all offline in game/ with synthesized WebAudio sound.
+// guards, draws and takeouts, all offline in game/ with synthesized WebAudio sound (rumble,
+// delivery whoosh, reverb clacks, brush swish, chimes; M mutes). Polished presentation: living
+// ice sheen and frost, glossy house rings, speckled granite stones with motion ghosts, animated
+// aim line and weight meter, twin sweepers with a SWEEP callout, ice-chip particles and screen
+// shake on big takeouts, falling-snow title with difficulty cards, a 30-second H tutorial
+// (Aim, Throw, Sweep, Score), and a trophy result screen.
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and

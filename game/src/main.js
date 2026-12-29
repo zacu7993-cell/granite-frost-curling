@@ -5,7 +5,7 @@ import { HACK, VIEW } from './config.js';
 import { Match } from './match.js';
 import { drawGame } from './render.js';
 import { stageShot } from './shots.js';
-import { chime, clack, setSlideLevel, unlockAudio } from './audio.js';
+import { chime, clack, isMuted, setSlideLevel, toggleMute, unlockAudio, whoosh } from './audio.js';
 
 const canvas = document.getElementById('game');
 const g = canvas.getContext('2d');
@@ -24,6 +24,37 @@ let holding = false;
 let cpuTimer = 0;
 let endTimer = 0;
 let announced = '';
+let particles = [];
+let shake = 0;
+let helpReturn = 'title';
+
+function burst(x, y, strength) {
+  const count = Math.round(6 + strength * 22);
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const v = 30 + Math.random() * (70 + strength * 160);
+    particles.push({
+      x, y,
+      vx: Math.cos(a) * v,
+      vy: Math.sin(a) * v - 26,
+      size: 1.4 + Math.random() * 2.6,
+      life: 0.45 + Math.random() * 0.5,
+      color: Math.random() > 0.35 ? '235,246,252' : '150,200,232',
+    });
+  }
+  if (particles.length > 320) particles.splice(0, particles.length - 320);
+}
+
+function stepParticles(dt) {
+  for (const p of particles) {
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 190 * dt; // ice chips arc and settle
+    p.vx *= 1 - 2.4 * dt;
+    p.life -= dt;
+  }
+  particles = particles.filter((p) => p.life > 0);
+}
 
 function resize() {
   const scale = Math.min(innerWidth / VIEW.width, innerHeight / VIEW.height);
@@ -55,6 +86,7 @@ function startMatch(difficulty) {
 
 function playerThrow() {
   const speed = 150 + power * 330;
+  whoosh(power);
   match.throwCurrent(aimAngle, speed, curl);
 }
 
@@ -64,6 +96,7 @@ canvas.addEventListener('pointermove', (event) => {
 });
 canvas.addEventListener('pointerdown', (event) => {
   unlockAudio();
+  if (screen === 'help') { screen = helpReturn; return; }
   if (screen === 'title') return startMatch(1);
   if (screen === 'over') return startMatch(match.difficulty);
   holding = true;
@@ -82,6 +115,13 @@ addEventListener('keydown', (event) => {
   unlockAudio();
   const key = event.key.toLowerCase();
   if (screen === 'title' && ['1', '2', '3'].includes(key)) return startMatch(Number(key) - 1);
+  if (key === 'h') {
+    if (screen === 'help') screen = helpReturn;
+    else { helpReturn = screen; screen = 'help'; }
+    return;
+  }
+  if (key === 'm') { toggleMute(); return; }
+  if (screen === 'help') return;
   if (key === 'r') return startMatch(match.difficulty);
   if (key === 'p') paused = !paused;
   if (key === 'q' || key === 'e' || key === 'a' || key === 'd') curl = -curl;
@@ -121,6 +161,7 @@ function frame(now) {
       if (cpuTimer > 1.15) {
         const plan = match.planCpuShot();
         match.message = `CPU skip calls: ${plan.call}`;
+        whoosh(Math.min(1, plan.speed / 480));
         match.throwCurrent(plan.angle, plan.speed, plan.curl);
         cpuTimer = 0;
       }
@@ -131,7 +172,13 @@ function frame(now) {
     const sweeping = holding && match.phase === 'sliding' && moving && moving.team === 0;
     const brush = moving ? { x: moving.x + 46, y: moving.y - 8 } : null;
     const events = match.step(dt, sweeping, brush);
-    for (const e of events) if (e.type === 'clack') clack(e.strength);
+    for (const e of events) {
+      if (e.type === 'clack') {
+        clack(e.strength);
+        burst(e.x, e.y, e.strength);
+        if (e.strength > 0.55) shake = Math.min(7, e.strength * 8);
+      }
+    }
     const fastest = Math.max(0, ...match.stones.map((s) => Math.hypot(s.vx, s.vy)));
     setSlideLevel(fastest, sweeping);
     if (match.phase === 'endDone' || match.phase === 'matchDone') {
@@ -148,11 +195,14 @@ function frame(now) {
     }
     status.textContent = match.message;
     const aim = match.phase === 'aim' && match.turn === 0 ? { angle: aimAngle, curl, power } : null;
+    stepParticles(dt);
+    shake = Math.max(0, shake - dt * 26);
     g.setTransform(canvas.width / VIEW.width, 0, 0, canvas.height / VIEW.height, 0, 0);
-    drawGame(g, match, { screen, paused, aim, sweeping, brush, time: now / 1000 });
+    drawGame(g, match, { screen, paused, aim, sweeping, brush, particles, shake, muted: isMuted(), time: now / 1000 });
   } else {
+    stepParticles(dt);
     g.setTransform(canvas.width / VIEW.width, 0, 0, canvas.height / VIEW.height, 0, 0);
-    drawGame(g, match, { screen, paused, aim: null, sweeping: false, brush: null, time: now / 1000 });
+    drawGame(g, match, { screen, paused, aim: null, sweeping: false, brush: null, particles, shake: 0, muted: isMuted(), time: now / 1000 });
   }
 }
 
@@ -164,7 +214,18 @@ if (params.has('shot')) {
   canvas.style.left = '0px';
   canvas.style.top = '0px';
   const scene = stageShot(params.get('shot'));
-  drawGame(g, scene.match, { screen: scene.screen, paused: false, aim: scene.aim, sweeping: scene.sweeping, brush: scene.brush, time: 2 });
+  const chips = [];
+  let seed = 99;
+  const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  for (let i = 0; i < 46; i++) {
+    chips.push({
+      x: 880 + rand() * 300, y: 250 + rand() * 220,
+      vx: 0, vy: 0, size: 1.4 + rand() * 2.4,
+      life: 0.5 + rand() * 0.5,
+      color: rand() > 0.35 ? '235,246,252' : '150,200,232',
+    });
+  }
+  drawGame(g, scene.match, { screen: scene.screen, paused: false, aim: scene.aim, sweeping: scene.sweeping, brush: scene.brush, particles: scene.screen === 'play' ? chips : [], shake: 0, muted: false, time: 2 });
 } else {
   requestAnimationFrame(frame);
 }
