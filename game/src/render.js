@@ -2,11 +2,12 @@
 // rings, speckled granite stones with motion ghosts, animated aim line,
 // ice-chip particles, sweepers, scoreboard HUD, title / tutorial /
 // result banners. Pure canvas, no image assets.
-import { BACK_LINE_X, ENDS, HACK, HOG_LINE_X, HOUSE, SHEET, STONE_RADIUS, STONES_PER_END, TEAMS, VIEW, weightName } from './config.js';
+import { BACK_LINE_X, ENDS, HACK, HOG_LINE_X, HOUSE, OPPONENTS, SHEET, STONE_RADIUS, STONES_PER_END, TEAMS, THEMES, VIEW, weightName } from './config.js';
 import { shotStone } from './physics.js';
 
 const FONT = '"Segoe UI", system-ui, sans-serif';
 const DISPLAY = '"Segoe UI", system-ui, sans-serif';
+let THEME = THEMES[0]; // set per frame from ui.theme
 
 function roundRect(g, x, y, w, h, r) {
   g.beginPath();
@@ -26,27 +27,41 @@ function seeded(seed) {
 
 function drawBackdrop(g, time) {
   const bg = g.createRadialGradient(VIEW.width / 2, 300, 120, VIEW.width / 2, 360, 900);
-  bg.addColorStop(0, '#16324e');
-  bg.addColorStop(0.55, '#0d2036');
-  bg.addColorStop(1, '#060f1c');
+  bg.addColorStop(0, THEME.sky[0]);
+  bg.addColorStop(0.55, THEME.sky[1]);
+  bg.addColorStop(1, THEME.sky[2]);
   g.fillStyle = bg;
   g.fillRect(0, 0, VIEW.width, VIEW.height);
   // Arena light glow drifting very slowly overhead.
   const glowX = VIEW.width / 2 + Math.sin(time * 0.11) * 160;
   const glow = g.createRadialGradient(glowX, -80, 40, glowX, -80, 620);
-  glow.addColorStop(0, 'rgba(150,205,245,0.20)');
+  glow.addColorStop(0, `rgba(${THEME.glow},0.20)`);
   glow.addColorStop(1, 'rgba(150,205,245,0)');
   g.fillStyle = glow;
   g.fillRect(0, 0, VIEW.width, VIEW.height);
+  if (THEME.aurora) {
+    // Northern lights rippling over the rink.
+    for (let band = 0; band < 3; band++) {
+      g.beginPath();
+      for (let x = 0; x <= VIEW.width; x += 32) {
+        const y = 26 + band * 30 + Math.sin(x / 190 + time * 0.6 + band * 1.7) * 16;
+        if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.strokeStyle = `rgba(${band === 1 ? '150,120,255' : '80,255,195'},${0.20 - band * 0.05})`;
+      g.lineWidth = 15 - band * 3;
+      g.lineCap = 'round';
+      g.stroke();
+    }
+  }
 }
 
 function drawSheet(g, time) {
   drawBackdrop(g, time);
   // Boards with a subtle top-light gradient.
   const board = g.createLinearGradient(0, SHEET.top - 26, 0, SHEET.bottom + 26);
-  board.addColorStop(0, '#1a4468');
-  board.addColorStop(0.5, '#12314d');
-  board.addColorStop(1, '#0c2438');
+  board.addColorStop(0, THEME.board[0]);
+  board.addColorStop(0.5, THEME.board[1]);
+  board.addColorStop(1, THEME.board[2]);
   g.fillStyle = board;
   roundRect(g, SHEET.left - 26, SHEET.top - 26, SHEET.right - SHEET.left + 52, SHEET.bottom - SHEET.top + 52, 26);
   g.fill();
@@ -55,9 +70,9 @@ function drawSheet(g, time) {
   g.stroke();
   // Ice.
   const grad = g.createLinearGradient(0, SHEET.top, 0, SHEET.bottom);
-  grad.addColorStop(0, '#e2f1f9');
-  grad.addColorStop(0.5, '#f4fafc');
-  grad.addColorStop(1, '#d8eaf4');
+  grad.addColorStop(0, THEME.ice[0]);
+  grad.addColorStop(0.5, THEME.ice[1]);
+  grad.addColorStop(1, THEME.ice[2]);
   g.fillStyle = grad;
   roundRect(g, SHEET.left, SHEET.top, SHEET.right - SHEET.left, SHEET.bottom - SHEET.top, 14);
   g.fill();
@@ -134,9 +149,9 @@ function drawSheet(g, time) {
   // Hoarding text.
   g.fillStyle = 'rgba(190,220,240,0.85)';
   g.font = `700 17px ${FONT}`;
-  g.fillText('❄ GRANITE & FROST CURLING CLUB', SHEET.left + 6, SHEET.top - 8);
+  g.fillText(THEME.hoarding, SHEET.left + 6, SHEET.top - 8);
   g.textAlign = 'right';
-  g.fillText('EST. 2026 · SHEET 1', SHEET.right - 6, SHEET.top - 8);
+  g.fillText(`EST. 2026 · ${THEME.name.toUpperCase()}`, SHEET.right - 6, SHEET.top - 8);
   g.textAlign = 'left';
 }
 
@@ -146,12 +161,7 @@ function drawHouse(g, time) {
   g.ellipse(HOUSE.x + 4, HOUSE.y + 7, HOUSE.rings[0] + 3, HOUSE.rings[0] * 0.98, 0, 0, Math.PI * 2);
   g.fillStyle = 'rgba(40,90,130,0.16)';
   g.fill();
-  const ringColors = [
-    ['#3d84c6', '#205a94'],
-    ['#ffffff', '#dde9f2'],
-    ['#d64545', '#a02323'],
-    ['#ffffff', '#e8f0f6'],
-  ];
+  const ringColors = THEME.rings;
   HOUSE.rings.forEach((r, i) => {
     const grad = g.createRadialGradient(HOUSE.x - r * 0.35, HOUSE.y - r * 0.4, r * 0.1, HOUSE.x, HOUSE.y, r);
     grad.addColorStop(0, ringColors[i][0]);
@@ -430,7 +440,7 @@ function drawScoreboard(g, match) {
     g.fillStyle = chip; g.fill();
     g.fillStyle = '#eaf4fb';
     g.font = `700 16px ${FONT}`;
-    g.fillText(team.name, tx - 38, y);
+    g.fillText(t === 1 && match.opponent ? match.opponent.name.split(' ')[0].toUpperCase() : team.name, tx - 38, y);
     g.font = `600 16px ${FONT}`;
     for (let e = 0; e < ENDS; e++) {
       const row = match.endScores[e];
@@ -546,7 +556,9 @@ function drawTitle(g, time) {
   });
   g.font = `600 16px ${FONT}`;
   g.fillStyle = '#b9d4e6';
-  g.fillText('Press 1 / 2 / 3 or click to start · H for the 30-second tutorial', VIEW.width / 2, 566);
+  g.fillText('Press 1 / 2 / 3 or click for a match · T for the TOURNAMENT', VIEW.width / 2, 560);
+  g.font = `500 15px ${FONT}`;
+  g.fillText('H tutorial · S your statistics · C arena theme · V replay last throw', VIEW.width / 2, 584);
   g.textAlign = 'left';
 }
 
@@ -588,7 +600,7 @@ function drawTutorial(g, time) {
   g.textAlign = 'left';
 }
 
-function drawResult(g, match, time) {
+function drawResult(g, match, time, ui = {}) {
   drawBannerShell(g, '#f6c453', time);
   g.textAlign = 'center';
   const won = match.scores[0] > match.scores[1];
@@ -607,11 +619,99 @@ function drawResult(g, match, time) {
   g.fillText(match.message, VIEW.width / 2, 434);
   g.font = `600 17px ${FONT}`;
   g.fillStyle = '#b9d4e6';
-  g.fillText('Press R or click for a rematch', VIEW.width / 2, 500);
+  if (ui.resultNote) { g.fillStyle = '#ffe9a8'; g.font = `700 19px ${FONT}`; g.fillText(ui.resultNote, VIEW.width / 2, 472); }
+  g.fillStyle = '#b9d4e6'; g.font = `600 17px ${FONT}`;
+  g.fillText(ui.tournament ? 'Press SPACE to continue the tournament' : 'Press R or click for a rematch', VIEW.width / 2, 510);
+  g.textAlign = 'left';
+}
+
+
+function drawBracket(g, tour, time) {
+  drawBannerShell(g, '#f6c453', time);
+  g.textAlign = 'center';
+  g.fillStyle = '#ffe9a8';
+  g.font = `800 44px ${DISPLAY}`;
+  g.fillText('🏆 GRANITE & FROST TOURNAMENT', VIEW.width / 2, 196);
+  g.font = `500 18px ${FONT}`;
+  g.fillStyle = '#cfe6f5';
+  g.fillText('Three skips stand between you and the trophy. Win to advance — lose and you go home.', VIEW.width / 2, 230);
+  OPPONENTS.forEach((opp, i) => {
+    const x = 330 + i * 10; const y = 262 + i * 92; const w = 620;
+    const state = tour.results[i]; // 'won' | 'lost' | undefined
+    const current = i === tour.round && !state;
+    g.fillStyle = current ? 'rgba(246,196,83,0.16)' : 'rgba(255,255,255,0.06)';
+    roundRect(g, x, y, w, 76, 14); g.fill();
+    g.strokeStyle = current ? '#f6c453' : 'rgba(140,190,225,0.45)';
+    g.lineWidth = current ? 2.5 : 1.2; g.stroke();
+    drawMiniStone(g, x + 44, y + 38, TEAMS[1], 17);
+    g.textAlign = 'left';
+    g.fillStyle = '#8fb8d4'; g.font = `700 14px ${FONT}`;
+    g.fillText(opp.round.toUpperCase(), x + 78, y + 26);
+    g.fillStyle = '#ffffff'; g.font = `800 23px ${FONT}`;
+    g.fillText(opp.name, x + 78, y + 50);
+    g.fillStyle = '#9fc3dd'; g.font = `italic 500 14px ${FONT}`;
+    g.fillText(`“${opp.taunt}”`, x + 78, y + 69);
+    g.textAlign = 'right';
+    g.font = `800 20px ${FONT}`;
+    if (state === 'won') { g.fillStyle = '#57d977'; g.fillText('✓ WON', x + w - 22, y + 46); }
+    else if (state === 'lost') { g.fillStyle = '#e5484d'; g.fillText('✗ OUT', x + w - 22, y + 46); }
+    else if (current) { g.fillStyle = '#f6c453'; g.fillText('▶ NEXT', x + w - 22, y + 46); }
+    else { g.fillStyle = '#7fa6c0'; g.fillText('· · ·', x + w - 22, y + 46); }
+    g.textAlign = 'left';
+    if (i < OPPONENTS.length - 1) {
+      g.strokeStyle = 'rgba(246,196,83,0.6)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(x + 44, y + 76); g.lineTo(x + 44, y + 92); g.stroke();
+    }
+  });
+  g.textAlign = 'center';
+  g.font = `700 18px ${FONT}`; g.fillStyle = '#ffe9a8';
+  g.fillText(tour.champion ? '👑 CHAMPION OF THE SHEET! Press SPACE for the trophy screen'
+    : tour.eliminated ? 'Knocked out. Press SPACE to return to the clubhouse'
+    : `Press SPACE to play the ${OPPONENTS[tour.round].round.toLowerCase()}`, VIEW.width / 2, 566);
+  g.textAlign = 'left';
+}
+
+function drawStats(g, lines, time) {
+  drawBannerShell(g, '#57d977', time);
+  g.textAlign = 'center';
+  g.fillStyle = '#ffffff';
+  g.font = `800 42px ${DISPLAY}`;
+  g.fillText('📊 YOUR CURLING RECORD', VIEW.width / 2, 192);
+  g.textAlign = 'left';
+  lines.forEach(([label, value], i) => {
+    const col = i % 2; const row = Math.floor(i / 2);
+    const x = 330 + col * 330; const y = 248 + row * 52;
+    g.fillStyle = '#9fc3dd'; g.font = `500 15px ${FONT}`;
+    g.fillText(label, x, y);
+    g.fillStyle = '#ffffff'; g.font = `800 24px ${FONT}`;
+    g.fillText(value, x, y + 30);
+  });
+  g.textAlign = 'center';
+  g.font = `600 16px ${FONT}`; g.fillStyle = '#b9d4e6';
+  g.fillText('Saved on this device · press S or click to go back', VIEW.width / 2, 584);
+  g.textAlign = 'left';
+}
+
+function drawReplayBanner(g, replay) {
+  g.fillStyle = 'rgba(6,16,28,0.88)';
+  roundRect(g, 340, 104, 600, 58, 14); g.fill();
+  g.strokeStyle = '#e5484d'; g.lineWidth = 2; g.stroke();
+  g.beginPath(); g.arc(378, 133, 9, 0, Math.PI * 2);
+  g.fillStyle = '#e5484d'; g.fill();
+  g.fillStyle = '#ffffff'; g.font = `800 21px ${FONT}`;
+  g.fillText(`REPLAY — ${replay.label}`, 398, 141);
+  g.fillStyle = '#274b66';
+  roundRect(g, 356, 150, 568, 6, 3); g.fill();
+  g.fillStyle = '#e5484d';
+  roundRect(g, 356, 150, Math.max(6, 568 * replay.progress), 6, 3); g.fill();
+  g.fillStyle = '#b9d4e6'; g.font = `600 14px ${FONT}`;
+  g.textAlign = 'right';
+  g.fillText('slow motion · click to skip', 924, 141);
   g.textAlign = 'left';
 }
 
 export function drawGame(g, match, ui) {
+  THEME = THEMES[ui.theme || 0] || THEMES[0];
   const time = ui.time || 0;
   g.save();
   if (ui.shake > 0.2) {
@@ -619,14 +719,15 @@ export function drawGame(g, match, ui) {
   }
   drawSheet(g, time);
   drawBrushMarks(g, match.brushMarks);
-  const shot = shotStone(match.stones);
-  match.stones.forEach((s, i) => drawStone(g, s, s === shot, s === match.current, time, i));
+  const shown = ui.replay ? ui.replay.stones : match.stones;
+  const shot = shotStone(shown);
+  shown.forEach((s, i) => drawStone(g, s, s === shot, !ui.replay && s === match.current, time, i));
   drawAim(g, match, ui.aim, time);
   if (ui.sweeping && ui.brush) drawSweepers(g, ui.brush, time);
   drawParticles(g, ui.particles);
   g.restore();
   drawScoreboard(g, match);
-  if (match.message && ui.screen === 'play') {
+  if (match.message && ui.screen === 'play' && !ui.replay) {
     g.font = `700 22px ${FONT}`;
     const w = g.measureText(match.message).width + 48;
     const cx = ui.aim ? 880 : VIEW.width / 2; // keep clear of the weight meter
@@ -640,10 +741,13 @@ export function drawGame(g, match, ui) {
   }
   g.fillStyle = 'rgba(185,212,230,0.9)';
   g.font = `600 15px ${FONT}`;
-  g.fillText(`Mouse aim · hold SPACE/click for weight, release to throw · hold again to SWEEP · Q/E curl · H tutorial · M sound ${ui.muted ? 'off' : 'on'} · R restart`, 70, 706);
+  g.fillText(`Mouse aim · hold SPACE/click weight, release throw · hold SWEEP · Q/E curl · V replay · T tournament · S stats · C theme · H help · M sound ${ui.muted ? 'off' : 'on'}`, 70, 706);
+  if (ui.replay) drawReplayBanner(g, ui.replay);
   if (ui.screen === 'title') drawTitle(g, time);
+  else if (ui.screen === 'bracket' && ui.tournament) drawBracket(g, ui.tournament, time);
+  else if (ui.screen === 'stats' && ui.statLines) drawStats(g, ui.statLines, time);
   else if (ui.screen === 'help') drawTutorial(g, time);
-  else if (ui.screen === 'over') drawResult(g, match, time);
+  else if (ui.screen === 'over') drawResult(g, match, time, ui);
   else if (ui.paused) {
     drawBannerShell(g, '#57b6e8', time);
     g.textAlign = 'center';

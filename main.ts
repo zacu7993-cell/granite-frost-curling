@@ -5,7 +5,11 @@
 // ice sheen and frost, glossy house rings, speckled granite stones with motion ghosts, animated
 // aim line and weight meter, twin sweepers with a SWEEP callout, ice-chip particles and screen
 // shake on big takeouts, falling-snow title with difficulty cards, a 30-second H tutorial
-// (Aim, Throw, Sweep, Score), and a trophy result screen.
+// (Aim, Throw, Sweep, Score), and a trophy result screen. Tournament mode (T): a three-round
+// bracket against named skips with distinct personalities (corner guards, peels, freezes,
+// hit-and-rolls, last-stone gambles), each round in a different arena theme (Classic Club,
+// Aurora Night, Sunset Rink; C cycles). Slow-motion replay of the last throw (V), career
+// statistics saved on-device (S), and a synthesised crowd that swells when a stone counts.
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and

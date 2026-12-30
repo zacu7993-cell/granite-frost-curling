@@ -2,6 +2,7 @@
 // plays real throws through the match physics, so the frame is a genuine
 // moment of the game — house full of both colours, brush trail down, and
 // the end, hammer and score on the board.
+import { OPPONENTS } from './config.js';
 import { Match } from './match.js';
 
 function throwAndSettle(match, angle, speed, curl, sweepAt = -1) {
@@ -32,14 +33,33 @@ const SCRIPT = [
 ];
 
 export function stageShot(name) {
-  const match = new Match(1, () => 0.5);
+  const match = new Match(1, () => 0.5, OPPONENTS[1]);
   match.hammer = 0;
   match.scores = [3, 2];
   match.endScores = [[2, 0], [0, 2], [1, 0]];
   match.end = 4;
   match.startEnd();
   match.message = 'End 4 — you have the hammer. Winner takes the match.';
-  if (name === 'start') return { match, screen: 'title', aim: null, sweeping: false, brush: null };
+  if (name === 'start') return { match, screen: 'title', aim: null, sweeping: false, brush: null, theme: 0 };
+  if (name === 'bracket') {
+    return {
+      match, screen: 'bracket', aim: null, sweeping: false, brush: null, theme: 1,
+      tournament: { round: 1, results: ['won'], champion: false, eliminated: false },
+    };
+  }
+  if (name === 'stats') {
+    return {
+      match, screen: 'stats', aim: null, sweeping: false, brush: null, theme: 2,
+      statLines: [
+        ['Matches played', '14'], ['Matches won', '9 (64%)'],
+        ['Tournament titles', '1 of 3 runs'], ['Stones thrown', '312'],
+        ['Draws finishing in the house', '201 (64%)'], ['Takeouts landed', '47'],
+        ['Guards placed', '58'], ['Stones swept home', '96'],
+        ['Ends won', '31'], ['Best end', '4 points'],
+        ['Closest stone to the button', '6px'], ['Points for : against', '68 : 51'],
+      ],
+    };
+  }
   if (name === 'help') return { match, screen: 'help', aim: null, sweeping: false, brush: null };
   const throws = name === 'play' ? 8 : SCRIPT.length;
   for (let i = 0; i < throws; i++) {
@@ -60,7 +80,7 @@ export function stageShot(name) {
     }
     const stone = match.stones[match.stones.length - 1];
     match.message = 'SWEEP! Hard! — hammer stone coming home';
-    return { match, screen: 'play', aim: null, sweeping: true, brush: { x: stone.x + 46, y: stone.y - 8 } };
+    return { match, screen: 'play', aim: null, sweeping: true, brush: { x: stone.x + 46, y: stone.y - 8 }, theme: 1 };
   }
   if (name === 'score') {
     // Final stone thrown, end scored, counting stones ringed in gold.
@@ -74,5 +94,6 @@ export function stageShot(name) {
     aim: { angle: -0.014, curl: 1, power: 0.42 },
     sweeping: false,
     brush: null,
+    theme: 2,
   };
 }
