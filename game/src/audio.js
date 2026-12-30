@@ -125,3 +125,27 @@ export function chime(good) {
     }
   });
 }
+
+/** Crowd reaction: a warm swell for a counting stone, a groan when not. */
+export function crowd(good) {
+  if (!ensure()) return;
+  const t = ctx.currentTime;
+  for (let i = 0; i < 3; i++) {
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer;
+    src.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 2.2;
+    const base = good ? 900 + i * 260 : 420 - i * 60;
+    filter.frequency.setValueAtTime(base * 0.8, t);
+    filter.frequency.exponentialRampToValueAtTime(base * (good ? 1.35 : 0.75), t + 0.35);
+    filter.frequency.exponentialRampToValueAtTime(base * 0.9, t + 1.1);
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(good ? 0.045 : 0.03, t + 0.3);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.25);
+    src.connect(filter).connect(gain).connect(master);
+    src.start(t + i * 0.05); src.stop(t + 1.35);
+  }
+}

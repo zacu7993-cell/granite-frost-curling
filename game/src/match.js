@@ -3,8 +3,9 @@ import { DIFFICULTY, ENDS, HACK, HOUSE, STONES_PER_END } from './config.js';
 import { anyMoving, distanceToButton, makeStone, releaseStone, scoreEnd, shotStone, stepStones } from './physics.js';
 
 export class Match {
-  constructor(difficulty = 1, random = Math.random) {
+  constructor(difficulty = 1, random = Math.random, opponent = null) {
     this.difficulty = difficulty;
+    this.opponent = opponent; // tournament skip personality, or null
     this.random = random;
     this.scores = [0, 0];
     this.endScores = []; // per end: [ruby, sapphire]
@@ -111,34 +112,65 @@ export class Match {
    */
   planCpuShot() {
     const diff = DIFFICULTY[this.difficulty];
+    const opp = this.opponent || { aggression: 0.6, guardiness: 0.55, finesse: 1 };
     const gauss = () => (this.random() + this.random() + this.random() - 1.5) / 1.5;
     const shot = shotStone(this.stones);
     const mineLeft = STONES_PER_END - this.thrown[1];
+    const theirsLeft = STONES_PER_END - this.thrown[0];
+    const lastStone = mineLeft === 1;
+    const scoreDiff = this.scores[1] - this.scores[0];
+    const inHouse = this.stones.filter((s) => !s.out && distanceToButton(s) <= 137);
+    const myCount = inHouse.filter((s) => s.team === 1).length;
+    const theirBest = Math.min(...this.stones.filter((s) => s.team === 0).map(distanceToButton), Infinity);
+    // Guards already sitting in front of the house (either colour).
+    const guard = this.stones.find((s) => !s.out && s.x > HOUSE.x - 330 && s.x < HOUSE.x - 120 && Math.abs(s.y - HOUSE.y) < 70);
     let targetX = HOUSE.x;
     let targetY = HOUSE.y;
     let speed = 272; // draw weight to the button from the hack
     let call = 'Draw to the button';
-    if (shot && shot.team === 0 && distanceToButton(shot) < 95) {
-      // Takeout: hit the shot stone nose-on, a touch firmer than hack weight.
+    if (shot && shot.team === 0 && distanceToButton(shot) < 60 + opp.aggression * 70) {
+      // Takeout, or hit-and-roll when a finesse skip wants to stay counting.
       targetX = shot.x; targetY = shot.y;
-      speed = 372;
-      call = 'Takeout on the shot stone';
+      if (opp.finesse > 0.9 && !lastStone && this.random() < 0.45) {
+        speed = 348; call = 'Hit and roll behind cover';
+      } else {
+        speed = 372 + opp.aggression * 26; call = 'Takeout on the shot stone';
+      }
+    } else if (guard && guard.team === 0 && opp.aggression > 0.75 && mineLeft > 2) {
+      targetX = guard.x; targetY = guard.y; speed = 420;
+      call = 'Peel the guard away';
     } else if (shot && shot.team === 1 && mineLeft <= 2 && this.hammer === 1) {
       targetX = HOUSE.x - 215; targetY = HOUSE.y + (shot.y > HOUSE.y ? 26 : -26);
-      speed = 238;
-      call = 'Guard the shot stone';
+      speed = 238; call = 'Guard the shot stone';
+    } else if (shot && shot.team === 1 && guard && this.random() < opp.guardiness) {
+      // Freeze onto our own shot stone, tucked behind the guard.
+      targetX = shot.x - 34; targetY = shot.y + (shot.y > HOUSE.y ? 10 : -10);
+      speed = 282; call = 'Freeze onto shot stone';
     } else if (shot && shot.team === 1) {
       targetX = HOUSE.x + 34; targetY = HOUSE.y + (shot.y > HOUSE.y ? -44 : 44);
-      speed = 282;
-      call = 'Draw around for two';
+      speed = 282; call = 'Draw around for two';
+    } else if (!shot && this.hammer === 0 && mineLeft > 3 && this.random() < opp.guardiness) {
+      // No hammer: put a corner guard up and make them come to us.
+      const side = this.random() < 0.5 ? -1 : 1;
+      targetX = HOUSE.x - 235; targetY = HOUSE.y + side * 88;
+      speed = 244; call = 'Corner guard, make them chase';
+    } else if (lastStone && this.hammer === 1 && scoreDiff < 0 && theirBest < 60) {
+      // Last stone, behind on the board: gamble on the button, not a blank.
+      targetX = HOUSE.x; targetY = HOUSE.y; speed = 276;
+      call = 'All or nothing on the button';
+    } else if (myCount >= 2 && theirsLeft === 0) {
+      targetX = HOUSE.x + 20; targetY = HOUSE.y - 30; speed = 284;
+      call = 'Pile on another counter';
     }
     const curl = targetY >= HACK.y ? 1 : -1;
-    // Aim off the line by the curl the stone will take on its way.
     const travel = Math.hypot(targetX - HACK.x, targetY - HACK.y);
     const curlOffset = (speed > 340 ? 14 : 46) * curl;
     const aimY = targetY - curlOffset;
-    const angle = Math.atan2(aimY - HACK.y, targetX - HACK.x) + gauss() * diff.aimError;
-    const weight = speed * Math.sqrt(travel / 850) + gauss() * diff.weightError;
+    const aimErr = diff.aimError / opp.finesse;
+    const weightErr = diff.weightError / opp.finesse;
+    const angle = Math.atan2(aimY - HACK.y, targetX - HACK.x) + gauss() * aimErr;
+    const weight = speed * Math.sqrt(travel / 850) + gauss() * weightErr;
     return { angle, speed: weight, curl, call };
   }
+
 }
