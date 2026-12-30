@@ -25,6 +25,16 @@ node serve.ts   # then open http://localhost:8080
   of water so the stone runs farther and straighter, leaving a brush trail.
 - **1 / 2 / 3** picks Club / Provincial / Worlds CPU. **P** pauses, **R** restarts.
 - **H** opens the 30-second tutorial (Aim → Throw → Sweep → Score).
+- **T** enters the **tournament**: a three-round bracket against named skips
+  with real personalities — Marta the Metronome (guard-heavy), Kenji 'The
+  Surgeon' (freeze and hit-and-roll finesse), Ingrid Iceheart (relentless
+  takeouts). Win to advance, lose and you go home; each round is played in
+  a different arena.
+- **V** replays your last throw in slow motion, exactly as it happened.
+- **S** shows your career statistics (win rate, draw accuracy, takeouts,
+  closest stone to the button…), saved on the device.
+- **C** cycles arena themes: Classic Club, Aurora Night (northern lights
+  over the sheet), Sunset Rink.
 - **M** mutes the synthesised rink sound: granite rumble that follows the
   fastest stone, delivery whoosh, granite clacks with arena reverb, brush
   swish while sweeping, and score chimes — all WebAudio, no audio files.
@@ -35,7 +45,9 @@ Four ends, six stones per team per end, hammer to the team scored against
 (blank ends keep it), extra end if tied. Only the team with the closest
 stone to the button scores, one point per counting stone. The CPU skip
 reads the house: it guards when lying shot late, draws around cover, and
-calls the takeout on your shot stone.
+calls the takeout on your shot stone — and with a personality in tournament
+play: corner guards, peels, freezes, hit-and-rolls, and last-stone gambles
+when behind on the board. A synthesised crowd swells when your stone counts.
 
 ## Structure
 
@@ -46,7 +58,9 @@ calls the takeout on your shot stone.
   stones with motion ghosts, animated aim line, ice-chip particles,
   twin sweepers, scoreboard, title / tutorial / result banners
 - `game/src/audio.js` — synthesised rumble, whoosh, clacks, brush, chimes, mute
-- `game/src/shots.js` — deterministic screenshot scenes (`?shot=play`)
+- `game/src/stats.js` — career statistics, persisted locally, offline-safe
+- `game/src/replay.js` — 30fps throw recorder for slow-motion replays
+- `game/src/shots.js` — deterministic screenshot scenes (`?shot=play|bracket`)
 - `game/src/main.js` — loop, input, particles, screen shake, tutorial
 - `main.ts` — hands the game in: copies `game/` and `screenshots/` to
   `/output` and writes `dossier.json` with the vendored make.fun library
