@@ -4,6 +4,7 @@
 // the end, hammer and score on the board.
 import { OPPONENTS } from './config.js';
 import { Match } from './match.js';
+import { CHALLENGES, challengeStones } from './lab.js';
 
 function throwAndSettle(match, angle, speed, curl, sweepAt = -1) {
   match.throwCurrent(angle, speed, curl);
@@ -61,6 +62,23 @@ export function stageShot(name) {
     };
   }
   if (name === 'help') return { match, screen: 'help', aim: null, sweeping: false, brush: null };
+  if (name === 'lab') {
+    // Shot Lab challenge 2: Sapphire shot behind a guard, takeout called.
+    match.stones = challengeStones(CHALLENGES[1]);
+    match.thrown = [0, 6];
+    match.turn = 0;
+    match.current = null;
+    match.phase = 'aim';
+    match.scores = [6, 0];
+    match.endScores = [];
+    match.message = 'Takeout weight — through the gap, stay in the house';
+    match.readyStone();
+    return {
+      match, screen: 'play', aim: { angle: 0.046, curl: -1, power: 0.82 },
+      sweeping: false, brush: null, theme: 0,
+      lab: { challenge: CHALLENGES[1], idx: 1, total: CHALLENGES.length, stars: [3, 0], result: null },
+    };
+  }
   const throws = name === 'play' ? 8 : SCRIPT.length;
   for (let i = 0; i < throws; i++) {
     const s = SCRIPT[i];

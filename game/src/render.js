@@ -407,7 +407,7 @@ function drawWeightMeter(g, power, curl, time) {
   g.fillText(curl > 0 ? 'In-turn ↷ (Q/E to flip)' : 'Out-turn ↶ (Q/E to flip)', 88, 650);
 }
 
-function drawScoreboard(g, match) {
+function drawScoreboard(g, match, ui = {}) {
   const panel = g.createLinearGradient(0, 14, 0, 90);
   panel.addColorStop(0, 'rgba(16,42,66,0.94)');
   panel.addColorStop(1, 'rgba(8,22,36,0.94)');
@@ -424,7 +424,7 @@ function drawScoreboard(g, match) {
   g.strokeStyle = hammerTeam.light; g.lineWidth = 1; g.stroke();
   g.fillStyle = '#ffffff';
   g.font = `700 14px ${FONT}`;
-  g.fillText(`🔨 Hammer: ${match.hammer === 0 ? 'YOU' : 'CPU'} (${hammerTeam.label})`, 106, 75);
+  g.fillText(`🔨 Hammer: ${ui.lab ? 'SHOT LAB' : match.hammer === 0 ? (ui.twoPlayer ? 'RUBY' : 'YOU') : (ui.twoPlayer ? 'SAPPHIRE' : 'CPU')} (${hammerTeam.label})`, 106, 75);
   // End-by-end table.
   const tx = 430; const tw = 62;
   g.font = `700 15px ${FONT}`;
@@ -440,7 +440,7 @@ function drawScoreboard(g, match) {
     g.fillStyle = chip; g.fill();
     g.fillStyle = '#eaf4fb';
     g.font = `700 16px ${FONT}`;
-    g.fillText(t === 1 && match.opponent ? match.opponent.name.split(' ')[0].toUpperCase() : team.name, tx - 38, y);
+    g.fillText(ui.lab && t === 0 ? 'STARS' : t === 1 && match.opponent ? match.opponent.name.split(' ')[0].toUpperCase() : ui.twoPlayer ? team.label.toUpperCase() : team.name, tx - 38, y);
     g.font = `600 16px ${FONT}`;
     for (let e = 0; e < ENDS; e++) {
       const row = match.endScores[e];
@@ -556,9 +556,9 @@ function drawTitle(g, time) {
   });
   g.font = `600 16px ${FONT}`;
   g.fillStyle = '#b9d4e6';
-  g.fillText('Press 1 / 2 / 3 or click for a match · T for the TOURNAMENT', VIEW.width / 2, 560);
+  g.fillText('Press 1 / 2 / 3 or click for a match · T TOURNAMENT · L SHOT LAB · D 2-PLAYER DUEL', VIEW.width / 2, 560);
   g.font = `500 15px ${FONT}`;
-  g.fillText('H tutorial · S your statistics · C arena theme · V replay last throw', VIEW.width / 2, 584);
+  g.fillText('H tutorial · S statistics · C arena theme · I ice conditions · V replay last throw', VIEW.width / 2, 584);
   g.textAlign = 'left';
 }
 
@@ -606,7 +606,7 @@ function drawResult(g, match, time, ui = {}) {
   const won = match.scores[0] > match.scores[1];
   g.font = `800 56px ${DISPLAY}`;
   g.fillStyle = won ? '#ffe9a8' : '#ffffff';
-  g.fillText(won ? '🏆 YOU WIN!' : 'CPU WINS', VIEW.width / 2, 232);
+  g.fillText(ui.twoPlayer ? (won ? '🏆 RUBY WINS THE DUEL!' : '🏆 SAPPHIRE WINS THE DUEL!') : won ? '🏆 YOU WIN!' : 'CPU WINS', VIEW.width / 2, 232);
   drawMiniStone(g, 470, 320, TEAMS[0], 30);
   drawMiniStone(g, 810, 320, TEAMS[1], 30);
   g.font = `800 72px ${DISPLAY}`;
@@ -710,6 +710,25 @@ function drawReplayBanner(g, replay) {
   g.textAlign = 'left';
 }
 
+function drawLabBanner(g, lab, time) {
+  const pulse = 0.75 + Math.sin(time * 3) * 0.25;
+  g.fillStyle = 'rgba(8,22,36,0.92)';
+  roundRect(g, 240, 100, 800, lab.result ? 118 : 92, 16); g.fill();
+  g.strokeStyle = `rgba(87,217,119,${pulse})`; g.lineWidth = 2; g.stroke();
+  g.textAlign = 'center';
+  g.fillStyle = '#57d977'; g.font = `800 15px ${FONT}`;
+  g.fillText(`🎯 SHOT LAB · CHALLENGE ${lab.idx + 1} OF ${lab.total} · ${lab.stars.reduce((a, b) => a + b, 0)}★ EARNED`, VIEW.width / 2, 126);
+  g.fillStyle = '#ffffff'; g.font = `800 26px ${DISPLAY}`;
+  g.fillText(lab.challenge.name, VIEW.width / 2, 156);
+  g.fillStyle = '#cfe6f5'; g.font = `500 17px ${FONT}`;
+  g.fillText(lab.challenge.goal, VIEW.width / 2, 180);
+  if (lab.result) {
+    g.fillStyle = '#ffe9a8'; g.font = `700 17px ${FONT}`;
+    g.fillText(lab.idx + 1 < lab.total ? 'Click / SPACE for the next challenge · R to retry for more stars' : 'Click / SPACE to finish the Lab · R to retry', VIEW.width / 2, 206);
+  }
+  g.textAlign = 'left';
+}
+
 export function drawGame(g, match, ui) {
   THEME = THEMES[ui.theme || 0] || THEMES[0];
   const time = ui.time || 0;
@@ -726,7 +745,7 @@ export function drawGame(g, match, ui) {
   if (ui.sweeping && ui.brush) drawSweepers(g, ui.brush, time);
   drawParticles(g, ui.particles);
   g.restore();
-  drawScoreboard(g, match);
+  drawScoreboard(g, match, ui);
   if (match.message && ui.screen === 'play' && !ui.replay) {
     g.font = `700 22px ${FONT}`;
     const w = g.measureText(match.message).width + 48;
@@ -741,8 +760,9 @@ export function drawGame(g, match, ui) {
   }
   g.fillStyle = 'rgba(185,212,230,0.9)';
   g.font = `600 15px ${FONT}`;
-  g.fillText(`Mouse aim · hold SPACE/click weight, release throw · hold SWEEP · Q/E curl · V replay · T tournament · S stats · C theme · H help · M sound ${ui.muted ? 'off' : 'on'}`, 70, 706);
+  g.fillText(`Mouse aim · hold SPACE/click weight, release throw · hold SWEEP · Q/E curl · L lab · D duel · I ${ui.ice ? ui.ice.name.toLowerCase() : 'ice'} · V replay · T tournament · S stats · C theme · H help · M sound ${ui.muted ? 'off' : 'on'}`, 70, 706);
   if (ui.replay) drawReplayBanner(g, ui.replay);
+  if (ui.lab && ui.screen === 'play') drawLabBanner(g, ui.lab, time);
   if (ui.screen === 'title') drawTitle(g, time);
   else if (ui.screen === 'bracket' && ui.tournament) drawBracket(g, ui.tournament, time);
   else if (ui.screen === 'stats' && ui.statLines) drawStats(g, ui.statLines, time);
