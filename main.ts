@@ -10,6 +10,9 @@
 // hit-and-rolls, last-stone gambles), each round in a different arena theme (Classic Club,
 // Aurora Night, Sunset Rink; C cycles). Slow-motion replay of the last throw (V), career
 // statistics saved on-device (S), and a synthesised crowd that swells when a stone counts.
+// Shot Lab (L): five one-stone challenges (draw, takeout, guard, freeze, score two) on preset
+// houses, graded to three stars. Two-player hotseat duel (D), and four ice conditions (I:
+// Standard, Keen, Heavy, Swingy) that really change friction and curl.
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and

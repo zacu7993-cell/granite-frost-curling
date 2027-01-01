@@ -2,7 +2,8 @@
 // Aim with the mouse, hold to charge the weight, release to throw, then
 // hold again to sweep your stone home.
 import { HACK, HOUSE, OPPONENTS, THEMES, VIEW } from './config.js';
-import { distanceToButton } from './physics.js';
+import { currentIce, distanceToButton, setIce } from './physics.js';
+import { CHALLENGES, challengeStones, gradeChallenge, starLine } from './lab.js';
 import { recordEnd, recordMatch, recordThrow, statLines } from './stats.js';
 import { ReplayRecorder } from './replay.js';
 import { Match } from './match.js';
@@ -40,6 +41,9 @@ let throwInfo = null; // { team, swept, oppOutBefore, label }
 let prevPhase = 'aim';
 let recordedEnds = 0;
 let matchRecorded = false;
+let twoPlayer = false; // D: hotseat duel, Ruby vs Sapphire on one keyboard
+let iceIndex = 0;
+let lab = null; // { idx, stars: [], result: null | {stars, text} }
 
 function burst(x, y, strength) {
   const count = Math.round(6 + strength * 22);
@@ -91,6 +95,7 @@ function toGame(event) {
 }
 
 function startMatch(difficulty, opponent = null) {
+  if (!opponent) lab = null;
   match = new Match(difficulty, Math.random, opponent);
   screen = 'play';
   cpuTimer = 0;
@@ -105,6 +110,40 @@ function startMatch(difficulty, opponent = null) {
 function startTournament() {
   tournament = { round: 0, results: [], champion: false, eliminated: false };
   screen = 'bracket';
+}
+
+function startDuel() {
+  twoPlayer = true;
+  tournament = null;
+  lab = null;
+  startMatch(1);
+  match.message = 'Duel! Ruby throws first — Sapphire, you are next. Same mouse, no mercy.';
+}
+
+function startLab(idx = 0, stars = []) {
+  twoPlayer = false;
+  tournament = null;
+  lab = { idx, stars, result: null };
+  match = new Match(1);
+  match.stones = challengeStones(CHALLENGES[idx]);
+  match.thrown = [0, 6];
+  match.turn = 0;
+  match.current = null;
+  match.phase = 'aim';
+  match.scores = [stars.reduce((a, b) => a + b, 0), 0];
+  match.endScores = [];
+  match.message = `${CHALLENGES[idx].name} — ${CHALLENGES[idx].goal}`;
+  screen = 'play';
+  recordedEnds = 0;
+  matchRecorded = true; // lab throws never touch career match stats
+  lastReplay = null;
+  replayT = -1;
+}
+
+function labContinue() {
+  if (!lab || !lab.result) return;
+  if (lab.idx + 1 < CHALLENGES.length) startLab(lab.idx + 1, lab.stars);
+  else { lab = null; screen = 'title'; }
 }
 
 function playTournamentRound() {
@@ -137,13 +176,25 @@ function settleThrow() {
     });
     crowd(dist <= HOUSE.rings[0] + 15);
   }
+  if (lab && throwInfo.team === 0 && stone) {
+    lab.result = gradeChallenge(CHALLENGES[lab.idx], stone, match.stones);
+    lab.stars[lab.idx] = lab.result.stars;
+    match.scores = [lab.stars.reduce((a, b) => a + b, 0), 0];
+    match.message = `${starLine(lab.result.stars)} ${lab.result.text}`;
+    crowd(lab.result.stars >= 2);
+    if (lab.result.stars >= 2) chime(true);
+  }
   throwInfo = null;
+}
+
+function humanTurn() {
+  return match.turn === 0 || twoPlayer;
 }
 
 function playerThrow() {
   const speed = 150 + power * 330;
   whoosh(power);
-  beginThrow('your throw', 0);
+  beginThrow(twoPlayer ? `${match.turn === 0 ? 'Ruby' : 'Sapphire'} throw` : 'your throw', match.turn);
   match.throwCurrent(aimAngle, speed, curl);
 }
 
@@ -156,18 +207,19 @@ canvas.addEventListener('pointerdown', (event) => {
   if (replayT >= 0) { replayT = -1; return; }
   if (screen === 'help') { screen = helpReturn; return; }
   if (screen === 'stats') { screen = statsReturn; return; }
+  if (lab && lab.result) return labContinue();
   if (screen === 'bracket') return bracketContinue();
   if (screen === 'title') return startMatch(1);
   if (screen === 'over') return overContinue();
   holding = true;
-  if (match.phase === 'aim' && match.turn === 0 && !charging) {
+  if (match.phase === 'aim' && humanTurn() && !charging) {
     charging = true;
     chargeStart = performance.now();
   }
   event.preventDefault();
 });
 addEventListener('pointerup', () => {
-  if (charging && screen === 'play' && match.phase === 'aim' && match.turn === 0) playerThrow();
+  if (charging && screen === 'play' && match.phase === 'aim' && humanTurn()) playerThrow();
   charging = false;
   holding = false;
 });
@@ -187,12 +239,22 @@ addEventListener('keydown', (event) => {
     else { statsReturn = screen; screen = 'stats'; }
     return;
   }
-  if (key === 't' && (screen === 'title' || screen === 'over')) return startTournament();
+  if (key === 't' && (screen === 'title' || screen === 'over')) { twoPlayer = false; return startTournament(); }
+  if (key === 'l' && (screen === 'title' || screen === 'over')) return startLab();
+  if (key === 'd' && (screen === 'title' || screen === 'over')) return startDuel();
+  if (key === 'i') {
+    iceIndex = (iceIndex + 1) % 4;
+    const cond = setIce(iceIndex);
+    match.message = `🧊 ${cond.name} — ${cond.note}.`;
+    return;
+  }
+  if (lab && lab.result && (key === ' ' || key === 'enter')) return labContinue();
+  if (lab && key === 'r') return startLab(lab.idx, lab.stars);
   if (key === 'v' && lastReplay && replayT < 0 && screen === 'play') { replayT = 0; return; }
   if (replayT >= 0) { replayT = -1; return; }
   if (screen === 'help' || screen === 'stats') return;
   if (screen === 'bracket' && (key === ' ' || key === 'enter')) return bracketContinue();
-  if (key === 'r') return startMatch(match.difficulty);
+  if (key === 'r') return twoPlayer ? startDuel() : startMatch(match.difficulty);
   if (key === 'p') paused = !paused;
   if (key === 'q' || key === 'e' || key === 'a' || key === 'd') curl = -curl;
   if (key === 'arrowup') aimAngle = Math.max(-0.16, aimAngle - 0.004);
@@ -202,7 +264,7 @@ addEventListener('keydown', (event) => {
     if (screen === 'title') startMatch(1);
     else if (screen === 'bracket') bracketContinue();
     else if (screen === 'over') overContinue();
-    else if (match.phase === 'aim' && match.turn === 0 && !charging) {
+    else if (match.phase === 'aim' && humanTurn() && !charging) {
       charging = true;
       chargeStart = performance.now();
     }
@@ -211,7 +273,7 @@ addEventListener('keydown', (event) => {
 });
 addEventListener('keyup', (event) => {
   if (event.key === ' ') {
-    if (charging && screen === 'play' && match.phase === 'aim' && match.turn === 0) playerThrow();
+    if (charging && screen === 'play' && match.phase === 'aim' && humanTurn()) playerThrow();
     charging = false;
     holding = false;
   }
@@ -242,7 +304,7 @@ function frame(now) {
   if (!paused && screen === 'play' && replayT < 0) {
     if (charging) power = Math.min(1, (now - chargeStart) / 1400);
     // CPU takes its turn after a beat, calling its shot.
-    if (match.phase === 'aim' && match.turn === 1) {
+    if (match.phase === 'aim' && match.turn === 1 && !twoPlayer && !lab) {
       cpuTimer += dt;
       match.readyStone();
       if (cpuTimer > 1.15) {
@@ -253,11 +315,11 @@ function frame(now) {
         match.throwCurrent(plan.angle, plan.speed, plan.curl);
         cpuTimer = 0;
       }
-    } else if (match.phase === 'aim' && match.turn === 0) {
+    } else if (match.phase === 'aim' && humanTurn() && !(lab && lab.result)) {
       match.readyStone();
     }
     const moving = match.stones[match.stones.length - 1];
-    const sweeping = holding && match.phase === 'sliding' && moving && moving.team === 0;
+    const sweeping = holding && match.phase === 'sliding' && moving && (moving.team === 0 || twoPlayer);
     const brush = moving ? { x: moving.x + 46, y: moving.y - 8 } : null;
     if (sweeping && throwInfo) throwInfo.swept = true;
     const events = match.step(dt, sweeping, brush);
@@ -303,13 +365,14 @@ function frame(now) {
       if (match.message && match.message !== announced) announced = match.message;
     }
     status.textContent = match.message;
-    const aim = match.phase === 'aim' && match.turn === 0 ? { angle: aimAngle, curl, power } : null;
+    const aim = match.phase === 'aim' && humanTurn() && !(lab && lab.result) ? { angle: aimAngle, curl, power } : null;
     stepParticles(dt);
     shake = Math.max(0, shake - dt * 26);
     g.setTransform(canvas.width / VIEW.width, 0, 0, canvas.height / VIEW.height, 0, 0);
     drawGame(g, match, {
       screen, paused, aim, sweeping, brush, particles, shake, muted: isMuted(), time: now / 1000,
-      theme, tournament, statLines: statLines(),
+      theme, tournament, statLines: statLines(), twoPlayer, ice: currentIce(),
+      lab: lab ? { challenge: CHALLENGES[lab.idx], idx: lab.idx, total: CHALLENGES.length, stars: lab.stars, result: lab.result } : null,
       replay: replayT >= 0 && lastReplay ? {
         stones: lastReplay.frameAt(replayT), label: lastReplay.label,
         progress: Math.min(1, replayT / lastReplay.duration),
@@ -321,7 +384,7 @@ function frame(now) {
   } else {
     stepParticles(dt);
     g.setTransform(canvas.width / VIEW.width, 0, 0, canvas.height / VIEW.height, 0, 0);
-    drawGame(g, match, { screen, paused, aim: null, sweeping: false, brush: null, particles, shake: 0, muted: isMuted(), time: now / 1000, theme, tournament, statLines: statLines() });
+    drawGame(g, match, { screen, paused, aim: null, sweeping: false, brush: null, particles, shake: 0, muted: isMuted(), time: now / 1000, theme, tournament, statLines: statLines(), twoPlayer, ice: currentIce(), lab: lab ? { challenge: CHALLENGES[lab.idx], idx: lab.idx, total: CHALLENGES.length, stars: lab.stars, result: lab.result } : null });
   }
 }
 
@@ -344,7 +407,7 @@ if (params.has('shot')) {
       color: rand() > 0.35 ? '235,246,252' : '150,200,232',
     });
   }
-  drawGame(g, scene.match, { screen: scene.screen, paused: false, aim: scene.aim, sweeping: scene.sweeping, brush: scene.brush, particles: scene.screen === 'play' ? chips : [], shake: 0, muted: false, time: 2, theme: scene.theme || 0, tournament: scene.tournament || null, statLines: scene.statLines || statLines(), replay: scene.replay || null });
+  drawGame(g, scene.match, { screen: scene.screen, paused: false, aim: scene.aim, sweeping: scene.sweeping, brush: scene.brush, particles: scene.screen === 'play' ? chips : [], shake: 0, muted: false, time: 2, theme: scene.theme || 0, tournament: scene.tournament || null, statLines: scene.statLines || statLines(), replay: scene.replay || null, lab: scene.lab || null, twoPlayer: scene.twoPlayer || false, ice: scene.ice || currentIce() });
 } else {
   requestAnimationFrame(frame);
 }

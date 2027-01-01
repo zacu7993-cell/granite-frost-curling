@@ -8,6 +8,21 @@ const SWEEP_FRICTION = 0.55; // fraction of friction left while sweeping
 const CURL = 13.5; // sideways acceleration at full curl, px/s^2
 const RESTITUTION = 0.94;
 
+// Ice conditions (I cycles): real sheets change through a bonspiel. Keen ice
+// runs long and straight, heavy ice dies early, swingy ice curls hard late.
+export const ICE_CONDITIONS = [
+  { name: 'Standard ice', friction: 1, curl: 1, note: 'the sheet you know' },
+  { name: 'Keen ice', friction: 0.82, curl: 0.8, note: 'runs long — ease off the weight' },
+  { name: 'Heavy ice', friction: 1.22, curl: 1.05, note: 'dies early — throw it harder' },
+  { name: 'Swingy ice', friction: 0.95, curl: 1.55, note: 'big late curl — aim wide' },
+];
+let ice = ICE_CONDITIONS[0];
+export function setIce(index) {
+  ice = ICE_CONDITIONS[((index % ICE_CONDITIONS.length) + ICE_CONDITIONS.length) % ICE_CONDITIONS.length];
+  return ice;
+}
+export function currentIce() { return ice; }
+
 export function makeStone(team, x, y) {
   return { team, x, y, vx: 0, vy: 0, spin: 0, angle: 0, moving: false, out: false, trail: [] };
 }
@@ -57,10 +72,10 @@ export function stepStones(stones, dt, sweeping, brush) {
     const uy = s.vy / speed;
     const isSwept = sweeping && brush && Math.hypot(s.x - brush.x, s.y - brush.y) < 190 && speed > 30;
     // Curl: sideways push grows as the stone slows, sweeping straightens it.
-    const curlAmount = CURL * s.spin * Math.min(1, 130 / (speed + 40)) * (isSwept ? 0.35 : 1);
+    const curlAmount = CURL * ice.curl * s.spin * Math.min(1, 130 / (speed + 40)) * (isSwept ? 0.35 : 1);
     s.vx += -uy * curlAmount * dt;
     s.vy += ux * curlAmount * dt;
-    const decel = FRICTION * (isSwept ? SWEEP_FRICTION : 1);
+    const decel = FRICTION * ice.friction * (isSwept ? SWEEP_FRICTION : 1);
     const next = Math.max(0, speed - decel * dt);
     const scale = speed > 0 ? next / speed : 0;
     s.vx *= scale; s.vy *= scale;
