@@ -30,6 +30,13 @@ node serve.ts   # then open http://localhost:8080
   Surgeon' (freeze and hit-and-roll finesse), Ingrid Iceheart (relentless
   takeouts). Win to advance, lose and you go home; each round is played in
   a different arena.
+- **L** opens the **Shot Lab**: five one-stone challenges on preset houses
+  — Button Draw, The Takeout, Guard Duty, The Freeze, Score Two — each
+  graded up to three stars, so every shot in the game can be practised.
+- **D** starts a **two-player duel**: Ruby vs Sapphire hotseat on one
+  mouse and keyboard, full match rules, winner takes the sheet.
+- **I** cycles **ice conditions**: Standard, Keen (runs long), Heavy (dies
+  early) and Swingy (big late curl) — friction and curl really change.
 - **V** replays your last throw in slow motion, exactly as it happened.
 - **S** shows your career statistics (win rate, draw accuracy, takeouts,
   closest stone to the button…), saved on the device.
@@ -60,7 +67,8 @@ when behind on the board. A synthesised crowd swells when your stone counts.
 - `game/src/audio.js` — synthesised rumble, whoosh, clacks, brush, chimes, mute
 - `game/src/stats.js` — career statistics, persisted locally, offline-safe
 - `game/src/replay.js` — 30fps throw recorder for slow-motion replays
-- `game/src/shots.js` — deterministic screenshot scenes (`?shot=play|bracket`)
+- `game/src/lab.js` — Shot Lab challenges, preset houses, star grading
+- `game/src/shots.js` — deterministic screenshot scenes (`?shot=play|lab|bracket`)
 - `game/src/main.js` — loop, input, particles, screen shake, tutorial
 - `main.ts` — hands the game in: copies `game/` and `screenshots/` to
   `/output` and writes `dossier.json` with the vendored make.fun library
