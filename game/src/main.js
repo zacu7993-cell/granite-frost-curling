@@ -4,12 +4,13 @@
 import { HACK, HOUSE, OPPONENTS, THEMES, VIEW } from './config.js';
 import { currentIce, distanceToButton, setIce } from './physics.js';
 import { CHALLENGES, challengeStones, gradeChallenge, starLine } from './lab.js';
-import { recordEnd, recordMatch, recordThrow, statLines } from './stats.js';
+import { recordEnd, recordMatch, recordThrow, statLines, stats } from './stats.js';
+import { careerView, checkUnlocks, dailyChallenge, nextFixture, recordBoard, recordDaily, recordLabRun, recordSeasonResult, startSeason } from './career.js';
 import { ReplayRecorder } from './replay.js';
 import { Match } from './match.js';
 import { drawGame } from './render.js';
 import { stageShot } from './shots.js';
-import { chime, clack, crowd, isMuted, setSlideLevel, toggleMute, unlockAudio, whoosh } from './audio.js';
+import { chime, clack, crowd, fanfare, isMuted, setSlideLevel, toggleMute, unlockAudio, whoosh } from './audio.js';
 
 const canvas = document.getElementById('game');
 const g = canvas.getContext('2d');
@@ -43,7 +44,19 @@ let recordedEnds = 0;
 let matchRecorded = false;
 let twoPlayer = false; // D: hotseat duel, Ruby vs Sapphire on one keyboard
 let iceIndex = 0;
-let lab = null; // { idx, stars: [], result: null | {stars, text} }
+let lab = null; // { idx, stars: [], result, custom?, daily?, attempt? }
+let careerReturn = 'title';
+let seasonMatch = false;
+let seasonNote = null;
+let toast = null; // { text, until } unlock announcements
+
+function toastUnlocks() {
+  const fresh = checkUnlocks(stats);
+  if (fresh.length) {
+    toast = { text: `${fresh[0].icon} UNLOCKED: ${fresh[0].name} — ${fresh[0].note}`, until: performance.now() + 4200 };
+    fanfare();
+  }
+}
 
 function burst(x, y, strength) {
   const count = Math.round(6 + strength * 22);
@@ -96,6 +109,8 @@ function toGame(event) {
 
 function startMatch(difficulty, opponent = null) {
   if (!opponent) lab = null;
+  seasonMatch = false;
+  seasonNote = null;
   match = new Match(difficulty, Math.random, opponent);
   screen = 'play';
   cpuTimer = 0;
@@ -123,7 +138,7 @@ function startDuel() {
 function startLab(idx = 0, stars = []) {
   twoPlayer = false;
   tournament = null;
-  lab = { idx, stars, result: null };
+  lab = { idx, stars, result: null, custom: null, daily: false, attempt: 1 };
   match = new Match(1);
   match.stones = challengeStones(CHALLENGES[idx]);
   match.thrown = [0, 6];
@@ -142,8 +157,48 @@ function startLab(idx = 0, stars = []) {
 
 function labContinue() {
   if (!lab || !lab.result) return;
+  if (lab.daily) {
+    if (lab.attempt < 3) return startDaily(lab.attempt + 1);
+    lab = null; screen = 'career'; return;
+  }
   if (lab.idx + 1 < CHALLENGES.length) startLab(lab.idx + 1, lab.stars);
-  else { lab = null; screen = 'title'; }
+  else {
+    recordLabRun(lab.stars.reduce((a, b) => a + b, 0));
+    toastUnlocks();
+    lab = null; screen = 'title';
+  }
+}
+
+function startDaily(attempt = 1) {
+  twoPlayer = false;
+  tournament = null;
+  const daily = dailyChallenge();
+  lab = { idx: 0, stars: [daily.best ?? 0], result: null, custom: daily.challenge, daily: true, attempt };
+  match = new Match(1);
+  match.stones = challengeStones(daily.challenge);
+  match.thrown = [0, 6];
+  match.turn = 0;
+  match.current = null;
+  match.phase = 'aim';
+  match.scores = [daily.best ?? 0, 0];
+  match.endScores = [];
+  match.message = `${daily.challenge.name} (attempt ${attempt}/3) — ${daily.challenge.goal}`;
+  screen = 'play';
+  recordedEnds = 0;
+  matchRecorded = true;
+  lastReplay = null;
+  replayT = -1;
+}
+
+function playSeasonFixture() {
+  let club = nextFixture();
+  if (!club) { startSeason(); club = nextFixture(); }
+  twoPlayer = false;
+  tournament = null;
+  lab = null;
+  theme = careerView().season.played % THEMES.length;
+  startMatch(club.difficulty, { ...club, round: `Season · fixture ${careerView().season.played + 1} of 6` });
+  seasonMatch = true;
 }
 
 function playTournamentRound() {
@@ -175,11 +230,19 @@ function settleThrow() {
       distance: dist,
     });
     crowd(dist <= HOUSE.rings[0] + 15);
+    toastUnlocks();
   }
   if (lab && throwInfo.team === 0 && stone) {
-    lab.result = gradeChallenge(CHALLENGES[lab.idx], stone, match.stones);
-    lab.stars[lab.idx] = lab.result.stars;
-    match.scores = [lab.stars.reduce((a, b) => a + b, 0), 0];
+    lab.result = gradeChallenge(lab.custom || CHALLENGES[lab.idx], stone, match.stones);
+    if (lab.daily) {
+      const rec = recordDaily(lab.result.stars);
+      lab.stars = [rec.best];
+      match.scores = [rec.best, 0];
+      toastUnlocks();
+    } else {
+      lab.stars[lab.idx] = lab.result.stars;
+      match.scores = [lab.stars.reduce((a, b) => a + b, 0), 0];
+    }
     match.message = `${starLine(lab.result.stars)} ${lab.result.text}`;
     crowd(lab.result.stars >= 2);
     if (lab.result.stars >= 2) chime(true);
@@ -207,6 +270,7 @@ canvas.addEventListener('pointerdown', (event) => {
   if (replayT >= 0) { replayT = -1; return; }
   if (screen === 'help') { screen = helpReturn; return; }
   if (screen === 'stats') { screen = statsReturn; return; }
+  if (screen === 'career') return playSeasonFixture();
   if (lab && lab.result) return labContinue();
   if (screen === 'bracket') return bracketContinue();
   if (screen === 'title') return startMatch(1);
@@ -239,6 +303,13 @@ addEventListener('keydown', (event) => {
     else { statsReturn = screen; screen = 'stats'; }
     return;
   }
+  if (key === 'k') {
+    if (screen === 'career') screen = careerReturn;
+    else { careerReturn = screen === 'play' ? 'title' : screen; screen = 'career'; }
+    return;
+  }
+  if (key === 'g' && (screen === 'title' || screen === 'over' || screen === 'career')) return startDaily();
+  if (screen === 'career' && (key === ' ' || key === 'enter')) return playSeasonFixture();
   if (key === 't' && (screen === 'title' || screen === 'over')) { twoPlayer = false; return startTournament(); }
   if (key === 'l' && (screen === 'title' || screen === 'over')) return startLab();
   if (key === 'd' && (screen === 'title' || screen === 'over')) return startDuel();
@@ -249,10 +320,10 @@ addEventListener('keydown', (event) => {
     return;
   }
   if (lab && lab.result && (key === ' ' || key === 'enter')) return labContinue();
-  if (lab && key === 'r') return startLab(lab.idx, lab.stars);
+  if (lab && key === 'r') return lab.daily ? startDaily(lab.attempt) : startLab(lab.idx, lab.stars);
   if (key === 'v' && lastReplay && replayT < 0 && screen === 'play') { replayT = 0; return; }
   if (replayT >= 0) { replayT = -1; return; }
-  if (screen === 'help' || screen === 'stats') return;
+  if (screen === 'help' || screen === 'stats' || screen === 'career') return;
   if (screen === 'bracket' && (key === ' ' || key === 'enter')) return bracketContinue();
   if (key === 'r') return twoPlayer ? startDuel() : startMatch(match.difficulty);
   if (key === 'p') paused = !paused;
@@ -286,6 +357,7 @@ function bracketContinue() {
 }
 
 function overContinue() {
+  if (seasonMatch) { seasonMatch = false; screen = 'career'; return; }
   if (tournament && !tournament.champion && !tournament.eliminated) { screen = 'bracket'; return; }
   if (tournament) { screen = 'bracket'; return; }
   startMatch(match.difficulty);
@@ -329,6 +401,7 @@ function frame(now) {
     while (recordedEnds < match.endScores.length) {
       recordEnd(match.endScores[recordedEnds]);
       recordedEnds += 1;
+      toastUnlocks();
     }
     for (const e of events) {
       if (e.type === 'clack') {
@@ -356,6 +429,16 @@ function frame(now) {
           else tournament.eliminated = true;
         }
         recordMatch(won, Boolean(tournament), champion);
+        if (!twoPlayer) {
+          recordBoard(seasonMatch ? 'Season' : tournament ? 'Tournament' : 'Match', match.scores[0], match.scores[1]);
+        }
+        if (seasonMatch) {
+          const rec = recordSeasonResult(match.scores[0], match.scores[1]);
+          seasonNote = rec && rec.done
+            ? (rec.champion ? '👑 SEASON CHAMPION!' : 'Season over — see the final table (K)')
+            : `Season: ${won ? 'won' : 'lost'} vs ${rec ? rec.club.name : ''} · next fixture in the clubhouse (K)`;
+        }
+        toastUnlocks();
         crowd(won);
       }
       if (match.phase === 'matchDone' && endTimer > 1.6) { screen = 'over'; endTimer = 0; }
@@ -372,19 +455,19 @@ function frame(now) {
     drawGame(g, match, {
       screen, paused, aim, sweeping, brush, particles, shake, muted: isMuted(), time: now / 1000,
       theme, tournament, statLines: statLines(), twoPlayer, ice: currentIce(),
-      lab: lab ? { challenge: CHALLENGES[lab.idx], idx: lab.idx, total: CHALLENGES.length, stars: lab.stars, result: lab.result } : null,
+      lab: lab ? { challenge: lab.custom || CHALLENGES[lab.idx], idx: lab.idx, total: lab.daily ? 1 : CHALLENGES.length, stars: lab.stars, result: lab.result, daily: lab.daily, attempt: lab.attempt } : null, career: careerView(), toast: toast && now < toast.until ? toast.text : null,
       replay: replayT >= 0 && lastReplay ? {
         stones: lastReplay.frameAt(replayT), label: lastReplay.label,
         progress: Math.min(1, replayT / lastReplay.duration),
       } : null,
-      resultNote: tournament ? (tournament.champion ? '👑 TOURNAMENT CHAMPION!'
+      resultNote: seasonNote || (tournament ? (tournament.champion ? '👑 TOURNAMENT CHAMPION!'
         : tournament.eliminated ? 'Knocked out of the tournament'
-        : `Through to the ${OPPONENTS[tournament.round].round.toLowerCase()}!`) : null,
+        : `Through to the ${OPPONENTS[tournament.round].round.toLowerCase()}!`) : null),
     });
   } else {
     stepParticles(dt);
     g.setTransform(canvas.width / VIEW.width, 0, 0, canvas.height / VIEW.height, 0, 0);
-    drawGame(g, match, { screen, paused, aim: null, sweeping: false, brush: null, particles, shake: 0, muted: isMuted(), time: now / 1000, theme, tournament, statLines: statLines(), twoPlayer, ice: currentIce(), lab: lab ? { challenge: CHALLENGES[lab.idx], idx: lab.idx, total: CHALLENGES.length, stars: lab.stars, result: lab.result } : null });
+    drawGame(g, match, { screen, paused, aim: null, sweeping: false, brush: null, particles, shake: 0, muted: isMuted(), time: now / 1000, theme, tournament, statLines: statLines(), twoPlayer, ice: currentIce(), lab: lab ? { challenge: lab.custom || CHALLENGES[lab.idx], idx: lab.idx, total: lab.daily ? 1 : CHALLENGES.length, stars: lab.stars, result: lab.result, daily: lab.daily, attempt: lab.attempt } : null, career: careerView(), toast: toast && now < toast.until ? toast.text : null });
   }
 }
 
@@ -407,7 +490,7 @@ if (params.has('shot')) {
       color: rand() > 0.35 ? '235,246,252' : '150,200,232',
     });
   }
-  drawGame(g, scene.match, { screen: scene.screen, paused: false, aim: scene.aim, sweeping: scene.sweeping, brush: scene.brush, particles: scene.screen === 'play' ? chips : [], shake: 0, muted: false, time: 2, theme: scene.theme || 0, tournament: scene.tournament || null, statLines: scene.statLines || statLines(), replay: scene.replay || null, lab: scene.lab || null, twoPlayer: scene.twoPlayer || false, ice: scene.ice || currentIce() });
+  drawGame(g, scene.match, { screen: scene.screen, paused: false, aim: scene.aim, sweeping: scene.sweeping, brush: scene.brush, particles: scene.screen === 'play' ? chips : [], shake: 0, muted: false, time: 2, theme: scene.theme || 0, tournament: scene.tournament || null, statLines: scene.statLines || statLines(), replay: scene.replay || null, lab: scene.lab || null, twoPlayer: scene.twoPlayer || false, ice: scene.ice || currentIce(), career: scene.career || careerView(), toast: scene.toast || null });
 } else {
   requestAnimationFrame(frame);
 }
