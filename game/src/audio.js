@@ -126,6 +126,24 @@ export function chime(good) {
   });
 }
 
+/** Unlock fanfare: a rising major arpeggio with a soft bell on top. */
+export function fanfare() {
+  if (!ensure()) return;
+  [523, 659, 784, 1046].forEach((freq, i) => {
+    const t = ctx.currentTime + i * 0.11;
+    for (const [type, level] of [['triangle', 0.16], ['sine', 0.10]]) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type; osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, t);
+      gain.gain.exponentialRampToValueAtTime(level, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
+      osc.connect(gain).connect(master);
+      osc.start(t); osc.stop(t + 0.85);
+    }
+  });
+}
+
 /** Crowd reaction: a warm swell for a counting stone, a groan when not. */
 export function crowd(good) {
   if (!ensure()) return;

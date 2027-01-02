@@ -556,7 +556,7 @@ function drawTitle(g, time) {
   });
   g.font = `600 16px ${FONT}`;
   g.fillStyle = '#b9d4e6';
-  g.fillText('Press 1 / 2 / 3 or click for a match · T TOURNAMENT · L SHOT LAB · D 2-PLAYER DUEL', VIEW.width / 2, 560);
+  g.fillText('1/2/3 match · T tournament · K clubhouse · G daily · L lab · D duel', VIEW.width / 2, 560);
   g.font = `500 15px ${FONT}`;
   g.fillText('H tutorial · S statistics · C arena theme · I ice conditions · V replay last throw', VIEW.width / 2, 584);
   g.textAlign = 'left';
@@ -717,15 +717,102 @@ function drawLabBanner(g, lab, time) {
   g.strokeStyle = `rgba(87,217,119,${pulse})`; g.lineWidth = 2; g.stroke();
   g.textAlign = 'center';
   g.fillStyle = '#57d977'; g.font = `800 15px ${FONT}`;
-  g.fillText(`🎯 SHOT LAB · CHALLENGE ${lab.idx + 1} OF ${lab.total} · ${lab.stars.reduce((a, b) => a + b, 0)}★ EARNED`, VIEW.width / 2, 126);
+  g.fillText(lab.daily ? `📅 DAILY CHALLENGE · ATTEMPT ${lab.attempt}/3 · BEST TODAY ${lab.stars[0]}★` : `🎯 SHOT LAB · CHALLENGE ${lab.idx + 1} OF ${lab.total} · ${lab.stars.reduce((a, b) => a + b, 0)}★ EARNED`, VIEW.width / 2, 126);
   g.fillStyle = '#ffffff'; g.font = `800 26px ${DISPLAY}`;
   g.fillText(lab.challenge.name, VIEW.width / 2, 156);
   g.fillStyle = '#cfe6f5'; g.font = `500 17px ${FONT}`;
   g.fillText(lab.challenge.goal, VIEW.width / 2, 180);
   if (lab.result) {
     g.fillStyle = '#ffe9a8'; g.font = `700 17px ${FONT}`;
-    g.fillText(lab.idx + 1 < lab.total ? 'Click / SPACE for the next challenge · R to retry for more stars' : 'Click / SPACE to finish the Lab · R to retry', VIEW.width / 2, 206);
+    g.fillText(lab.daily ? (lab.attempt < 3 ? 'Click / SPACE for the next attempt' : 'Click / SPACE for the clubhouse') : lab.idx + 1 < lab.total ? 'Click / SPACE for the next challenge · R to retry for more stars' : 'Click / SPACE to finish the Lab · R to retry', VIEW.width / 2, 206);
   }
+  g.textAlign = 'left';
+}
+
+
+function drawCareer(g, career, time) {
+  drawBannerShell(g, '#f6c453', time);
+  g.textAlign = 'center';
+  g.fillStyle = '#ffe9a8';
+  g.font = `800 40px ${DISPLAY}`;
+  g.fillText('🏠 THE CLUBHOUSE', VIEW.width / 2, 188);
+  g.font = `600 16px ${FONT}`;
+  g.fillStyle = '#cfe6f5';
+  const seasonLine = career.season
+    ? (career.season.next
+      ? `Season fixture ${career.season.played + 1} of ${career.season.total}: you vs ${career.season.next}`
+      : 'Season complete — SPACE starts a new season')
+    : 'No season yet — SPACE kicks off a six-fixture league';
+  g.fillText(`${seasonLine} · 📅 ${career.daily.name.replace('Daily · ', 'Daily: ')}${career.daily.best === null ? '' : ` · best today ${career.daily.best}★`} · streak ${career.daily.streak}🔥 · Lab best ${career.labBest}/15★`, VIEW.width / 2, 216);
+  // Season table, left.
+  g.textAlign = 'left';
+  g.fillStyle = '#f6c453'; g.font = `800 17px ${FONT}`;
+  g.fillText('SEASON LEAGUE', 316, 248);
+  g.fillStyle = '#8fb8d4'; g.font = `700 13px ${FONT}`;
+  g.fillText('#  CLUB', 316, 270);
+  g.textAlign = 'right';
+  g.fillText('P  W-L  PF:PA  PTS', 640, 270);
+  g.textAlign = 'left';
+  career.table.forEach((row, i) => {
+    const y = 294 + i * 27;
+    if (row.you) {
+      g.fillStyle = 'rgba(246,196,83,0.18)';
+      roundRect(g, 308, y - 19, 340, 25, 8); g.fill();
+    }
+    g.fillStyle = row.you ? '#ffe9a8' : '#eaf4fb';
+    g.font = `${row.you ? '800' : '600'} 15px ${FONT}`;
+    g.fillText(`${i + 1}. ${row.name}`, 316, y);
+    g.textAlign = 'right';
+    g.fillText(`${row.p}  ${row.w}-${row.l}  ${row.pf}:${row.pa}  ${row.pts}`, 640, y);
+    g.textAlign = 'left';
+  });
+  // Unlocks, right.
+  g.fillStyle = '#57d977'; g.font = `800 17px ${FONT}`;
+  g.fillText(`UNLOCKS ${career.unlocked}/${career.achievements.length}`, 676, 248);
+  career.achievements.forEach((a, i) => {
+    const col = i % 2; const rowI = Math.floor(i / 2);
+    const x = 676 + col * 150; const y = 276 + rowI * 42;
+    g.globalAlpha = a.earned ? 1 : 0.38;
+    g.font = `20px ${FONT}`;
+    g.fillText(a.earned ? a.icon : '🔒', x, y);
+    g.fillStyle = a.earned ? '#ffffff' : '#9fc3dd';
+    g.font = `700 12.5px ${FONT}`;
+    const words = a.name.split(' ');
+    g.fillText(words.slice(0, 2).join(' '), x + 30, y - 2);
+    if (words.length > 2) g.fillText(words.slice(2).join(' '), x + 30, y + 13);
+    g.globalAlpha = 1;
+  });
+  // Local leaderboard, bottom.
+  g.fillStyle = '#57b6e8'; g.font = `800 17px ${FONT}`;
+  g.fillText('🏅 YOUR BEST RESULTS (THIS DEVICE)', 316, 512);
+  g.font = `600 15px ${FONT}`;
+  if (!career.board.length) {
+    g.fillStyle = '#9fc3dd';
+    g.fillText('No matches recorded yet — win one and it lands here.', 316, 538);
+  } else {
+    career.board.slice(0, 4).forEach((b, i) => {
+      const x = 316 + (i % 2) * 330; const y = 538 + Math.floor(i / 2) * 26;
+      g.fillStyle = '#eaf4fb';
+      g.fillText(`${i + 1}. ${b.mode} ${b.pf}:${b.pa}  (${b.date})`, x, y);
+    });
+  }
+  g.textAlign = 'center';
+  g.font = `700 16px ${FONT}`; g.fillStyle = '#ffe9a8';
+  g.fillText('SPACE / click: play next fixture · G: Daily Challenge · K: back', VIEW.width / 2, 584);
+  g.textAlign = 'left';
+}
+
+function drawToast(g, text, time) {
+  g.font = `800 18px ${FONT}`;
+  const w = Math.min(980, g.measureText(text).width + 70);
+  const bob = Math.sin(time * 6) * 2;
+  g.fillStyle = 'rgba(8,34,22,0.94)';
+  roundRect(g, VIEW.width / 2 - w / 2, 96 + bob, w, 46, 23); g.fill();
+  g.strokeStyle = '#57d977'; g.lineWidth = 2; g.stroke();
+  g.fillStyle = '#d9ffe6';
+  g.font = `800 18px ${FONT}`;
+  g.textAlign = 'center';
+  g.fillText(text, VIEW.width / 2, 125 + bob);
   g.textAlign = 'left';
 }
 
@@ -760,12 +847,14 @@ export function drawGame(g, match, ui) {
   }
   g.fillStyle = 'rgba(185,212,230,0.9)';
   g.font = `600 15px ${FONT}`;
-  g.fillText(`Mouse aim · hold SPACE/click weight, release throw · hold SWEEP · Q/E curl · L lab · D duel · I ${ui.ice ? ui.ice.name.toLowerCase() : 'ice'} · V replay · T tournament · S stats · C theme · H help · M sound ${ui.muted ? 'off' : 'on'}`, 70, 706);
+  g.fillText(`Mouse aim · hold SPACE/click weight, release throw · hold SWEEP · Q/E curl · K clubhouse · G daily · L lab · D duel · I ${ui.ice ? ui.ice.name.toLowerCase() : 'ice'} · V replay · T tournament · S stats · C theme · H help · M ${ui.muted ? 'off' : 'on'}`, 70, 706);
+  if (ui.toast) drawToast(g, ui.toast, time);
   if (ui.replay) drawReplayBanner(g, ui.replay);
   if (ui.lab && ui.screen === 'play') drawLabBanner(g, ui.lab, time);
   if (ui.screen === 'title') drawTitle(g, time);
   else if (ui.screen === 'bracket' && ui.tournament) drawBracket(g, ui.tournament, time);
   else if (ui.screen === 'stats' && ui.statLines) drawStats(g, ui.statLines, time);
+  else if (ui.screen === 'career' && ui.career) drawCareer(g, ui.career, time);
   else if (ui.screen === 'help') drawTutorial(g, time);
   else if (ui.screen === 'over') drawResult(g, match, time, ui);
   else if (ui.paused) {

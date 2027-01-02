@@ -33,6 +33,14 @@ node serve.ts   # then open http://localhost:8080
 - **L** opens the **Shot Lab**: five one-stone challenges on preset houses
   — Button Draw, The Takeout, Guard Duty, The Freeze, Score Two — each
   graded up to three stars, so every shot in the game can be practised.
+- **K** opens the **clubhouse**: a six-fixture **Season league** against
+  named clubs (Pondside CC to Ingrid Iceheart) with a live table — three
+  points a win, simulated club fixtures, points difference breaks ties —
+  plus ten **unlockable achievements** (Button Hunter, Takeout Artist,
+  Lab Graduate, League Champion…) toasted the moment you earn them, and a
+  **local leaderboard** of your best match results on this device.
+- **G** plays the **Daily Challenge**: one stone on a house seeded by
+  today's date, three attempts, best stars kept, with a day streak.
 - **D** starts a **two-player duel**: Ruby vs Sapphire hotseat on one
   mouse and keyboard, full match rules, winner takes the sheet.
 - **I** cycles **ice conditions**: Standard, Keen (runs long), Heavy (dies
@@ -68,7 +76,9 @@ when behind on the board. A synthesised crowd swells when your stone counts.
 - `game/src/stats.js` — career statistics, persisted locally, offline-safe
 - `game/src/replay.js` — 30fps throw recorder for slow-motion replays
 - `game/src/lab.js` — Shot Lab challenges, preset houses, star grading
-- `game/src/shots.js` — deterministic screenshot scenes (`?shot=play|lab|bracket`)
+- `game/src/career.js` — Season league table, unlocks, Daily Challenge,
+  local leaderboard, persisted locally, offline-safe
+- `game/src/shots.js` — deterministic screenshot scenes (`?shot=play|lab|bracket|career|daily`)
 - `game/src/main.js` — loop, input, particles, screen shake, tutorial
 - `main.ts` — hands the game in: copies `game/` and `screenshots/` to
   `/output` and writes `dossier.json` with the vendored make.fun library
